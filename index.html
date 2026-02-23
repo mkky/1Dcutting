@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Раскрой 1D: Профессиональный инструмент</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #eceff1; color: #333; font-size: 13px; }
+        .container { max-width: 1150px; margin: 0 auto; }
+        .panel { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        h2 { margin: 0 0 10px 0; color: #2c3e50; border-bottom: 2px solid #eee; font-size: 1rem; display: flex; justify-content: space-between; align-items: center;}
+        
+        /* Сетка настроек */
+        .settings-grid { 
+            display: grid; 
+            /* Делаем 4 колонки, они автоматически перенесутся на 2 строки */
+            grid-template-columns: repeat(4, 1fr); 
+            gap: 12px; 
+            margin-bottom: 20px; 
+        }
+        .input-group { display: flex; flex-direction: column; }
+        label { font-size: 9px; font-weight: bold; margin-bottom: 3px; color: #777; text-transform: uppercase; }
+        input, select { padding: 7px 10px; border: 1px solid #ddd; border-radius: 4px; font-size: 13px; background: white; }
+
+        .items-row { display: grid; grid-template-columns: 2fr 1fr 80px 35px; gap: 5px; margin-bottom: 5px; }
+        .stock-row { display: grid; grid-template-columns: 1fr 80px 70px 35px; gap: 5px; margin-bottom: 5px; align-items: center; }
+        
+        .btn { padding: 8px 12px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; height: 36px; display: flex; align-items: center; justify-content: center; }
+        .btn-calc { background: #28a745; color: white; flex: 2; font-size: 15px; }
+        .btn-add { background: #007bff; color: white; font-size: 10px; height: 24px; padding: 0 10px; }
+        .btn-del { background: #ef5350; color: white; height: 32px; width: 32px; padding: 0; }
+        
+        .actions { display: flex; gap: 10px; margin-top: 15px; align-items: flex-end; }
+        .actions .input-group { flex: 1; min-width: 150px; }
+
+        /* Таблицы */
+        .summary-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; background: white; }
+        .summary-table th, .summary-table td { border: 1px solid #cfd8dc; padding: 6px 10px; text-align: left; }
+        .summary-table th { background: #f8f9fa; font-size: 11px; color: #666; }
+
+        /* Хлысты */
+        .bin-container { margin-bottom: 15px; border: 1px solid #cfd8dc; padding: 10px; border-radius: 6px; background: #fff; page-break-inside: avoid; }
+        .bin-info { font-size: 12px; margin-bottom: 6px; display: flex; justify-content: space-between; }
+        .bin-bar { height: 32px; background: #eee; display: flex; border-radius: 4px; overflow: hidden; border: 1px solid #ccc; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        
+        .part { height: 100%; border-right: 1px solid rgba(255,255,255,0.3); display: flex; flex-direction: column; align-items: center; justify-content: center; color: white; font-size: 10px; font-weight: bold; overflow: hidden; -webkit-print-color-adjust: exact; print-color-adjust: exact; text-shadow: 0 1px 1px rgba(0,0,0,0.5); }
+        .part span { font-size: 8px; opacity: 0.9; font-weight: normal; margin-top: -1px; white-space: nowrap; }
+
+        .trim { height: 100%; background: #ff0000 !important; -webkit-print-color-adjust: exact; flex-shrink: 0; }
+        .kerf { height: 100%; background: #333 !important; flex-shrink: 0; }
+        .waste { height: 100%; background: repeating-linear-gradient(45deg, #fdfdfd, #fdfdfd 5px, #eeeeee 5px, #eeeeee 10px) !important; color: #999; font-size: 9px; display: flex; align-items: center; padding-left: 5px; flex-grow: 1; -webkit-print-color-adjust: exact; }
+        
+        .summary { background: #e8f5e9; border-left: 5px solid #43a047; padding: 15px; border-radius: 5px; margin-bottom: 15px; display: none; }
+        .badge-stock { background: #fff3e0; color: #ef6c00; border: 1px solid #ffe0b2; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; }
+
+        /* Кнопка открытия справа */
+        .json-toggle {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000; /* всегда выше панели */
+            background: #37474f;
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        /* Выезжающая панель справа */
+        .json-panel {
+            position: fixed;
+            top: 0;
+            right: -360px; /* спрятана */
+            width: 340px;
+            height: 100vh;
+            background: #ffffff;
+            box-shadow: -2px 0 8px rgba(0,0,0,0.25);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            transition: right 0.3s ease;
+            z-index: 1500; /* ниже кнопки */
+            overflow: hidden;
+        }
+
+        .json-panel.open {
+            right: 0;
+        }
+
+        /* Внутренний скролл */
+        .json-panel-content {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            height: 100%;
+            padding-right: 5px;
+        }
+
+        /* Заголовки */
+        .json-panel h3 {
+            margin: 0;
+            font-size: 14px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 5px;
+        }
+
+        /* Поля */
+        .json-panel textarea {
+            width: 100%;
+            height: 200px;
+            resize: none;
+            font-size: 12px;
+            font-family: monospace;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            padding: 6px;
+            background: #fafafa;
+        }
+
+        /* Кнопки */
+        .json-panel .btn-small {
+            padding: 6px 10px;
+            font-size: 11px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            background: #607d8b;
+            color: white;
+        }
+
+        .json-close {
+            background: #d32f2f !important;
+        }
+
+        @media print { .panel, .btn-add, .btn-del, .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+<button id="jsonToggle" class="json-toggle no-print">JSON</button>
+
+<div class="container">
+    <div class="panel">
+        <h2>Параметры проекта</h2>
+        <div class="settings-grid">
+            <div class="input-group"><label>Название проекта</label><input type="text" id="projectName" oninput="save()"></div>
+            <div class="input-group"><label>Новый хлыст (мм)</label><input type="number" id="stdStock" value="6000" oninput="save()"></div>
+            <div class="input-group"><label>Торцовка (мм)</label><input type="number" id="trim" value="20" oninput="save()"></div>
+            <div class="input-group"><label>Рез (мм)</label><input type="number" id="kerf" value="3" oninput="save()"></div>
+            <div class="input-group"><label>Вес 1м (кг)</label><input type="number" id="weight" step="0.001" value="1.5" oninput="save()"></div>
+            <div class="input-group"><label>Время реза (сек)</label><input type="number" id="cutTime" value="30" oninput="save()"></div>
+            <div class="input-group"><label>Описание профиля</label><input type="text" id="profileDesc" oninput="save()"></div>
+            <div class="input-group"><label>Версия</label><div style="font-size: 11px; color: #999; padding-top: 8px;">PRO v.2.6</div></div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1.4fr; gap: 20px;">
+            <div>
+                <h2>Склад <button class="btn btn-add" onclick="addRow('stockContainer', false)">+ Добавить</button></h2>
+                <div id="stockContainer"></div>
+            </div>
+            <div>
+                <h2>Заготовки <button class="btn btn-add" onclick="addRow('partsContainer', true)">+ Добавить</button></h2>
+                <div id="partsContainer"></div>
+            </div>
+        </div>
+        
+        <div class="actions">
+            <div class="input-group">
+                <label>Вид отчета</label>
+                <select id="reportMode" onchange="save(); calculate()">
+                    <option value="compact">Компактный</option>
+                    <option value="detailed">Развернутый (таблицы)</option>
+                </select>
+            </div>
+            <button class="btn btn-calc" onclick="calculate()">Рассчитать</button>
+            <button class="btn" style="background:#673ab7; color:white" onclick="saveToFile()">💾 JSON</button>
+            <input type="file" id="fileInput" style="display:none" onchange="loadFromFile(event)" accept=".json">
+            <button class="btn" style="background:#ff9800; color:white" onclick="document.getElementById('fileInput').click()">📂 JSON</button>
+            <button class="btn" style="background:#607d8b; color:white" onclick="window.print()">Печать</button>
+            <button class="btn" style="background:#ccc" onclick="clearAll()">Сброс</button>
+        </div>
+    </div>
+
+    <div id="summary" class="summary"></div>
+    <div id="partsTableArea"></div>
+    <div id="results"></div>
+    
+</div>
+<div id="jsonPanel" class="json-panel no-print">
+    <div class="json-panel-content">
+        <h3>JSON вывод</h3>
+        <textarea id="jsonOutput" readonly></textarea>
+        <button class="btn-small" onclick="copyJSON()">Копировать JSON</button>
+
+        <h3>JSON ввод</h3>
+        <textarea id="jsonInput"></textarea>
+        <button class="btn-small" onclick="applyJSON()">Загрузить из ввода</button>
+
+        <button class="btn-small json-close" onclick="toggleJSON()">Закрыть</button>
+    </div>
+</div>
+
+<script>
+const KEY = 'cutData_Final';
+
+function getColor(len) {
+    const hue = (len * 137.5) % 360; 
+    return `hsl(${hue}, 65%, 35%)`;
+}
+
+function sumPartsLen(parts) {
+    let sum = 0;
+    for (let i = 0; i < parts.length; i++) sum += parts[i].len;
+    return sum;
+}
+
+function getTrimMult(bin) {
+    if (bin.trimMult !== undefined) return bin.trimMult;
+    return bin.isStock ? (bin.forceDouble ? 2 : 1) : 2;
+}
+
+function buildBin(max, isStock, forceDouble, current = []) {
+    return {
+        max,
+        current,
+        isStock,
+        forceDouble,
+        trimMult: isStock ? (forceDouble ? 2 : 1) : 2,
+        sumLen: sumPartsLen(current)
+    };
+}
+
+function normalizeBin(bin) {
+    if (!Array.isArray(bin.current)) bin.current = [];
+    bin.trimMult = getTrimMult(bin);
+    if (typeof bin.sumLen !== 'number') bin.sumLen = sumPartsLen(bin.current);
+    return bin;
+}
+
+function setBinParts(bin, parts) {
+    bin.current = parts;
+    bin.sumLen = sumPartsLen(parts);
+    bin.trimMult = getTrimMult(bin);
+}
+
+function addPartToBin(bin, part) {
+    normalizeBin(bin);
+    bin.current.push(part);
+    bin.sumLen += part.len;
+}
+
+function clearBinParts(bin) {
+    bin.current = [];
+    bin.sumLen = 0;
+    bin.trimMult = getTrimMult(bin);
+}
+
+function cloneBinsFast(bins) {
+    const cloned = new Array(bins.length);
+    for (let i = 0; i < bins.length; i++) {
+        const b = normalizeBin(bins[i]);
+        cloned[i] = {
+            max: b.max,
+            current: [...b.current],
+            isStock: b.isStock,
+            forceDouble: b.forceDouble,
+            trimMult: b.trimMult,
+            sumLen: b.sumLen
+        };
+    }
+    return cloned;
+}
+
+function getUsedLengthByState(sumLen, partCount, bin, kerf, trim) {
+    const kerfTotal = partCount > 1 ? (partCount - 1) * kerf : 0;
+    return sumLen + kerfTotal + getTrimMult(bin) * trim;
+}
+
+function checkFitByState(sumLen, partCount, bin, kerf, trim) {
+    return getUsedLengthByState(sumLen, partCount, bin, kerf, trim) <= bin.max;
+}
+
+function addRow(containerId, isPart, val1='', val2='', val3='', val4=false) {
+    const row = document.createElement('div');
+    row.className = isPart ? 'items-row' : 'stock-row';
+    row.innerHTML = isPart ? `
+        <input type="text" placeholder="Имя" class="val-name" value="${val1}" oninput="save()">
+        <input type="number" placeholder="Длина" class="val-len" value="${val2}" oninput="save()">
+        <input type="number" placeholder="Кол-во" class="val-qty" value="${val3}" oninput="save()">
+        <button class="btn btn-del" onclick="this.parentElement.remove(); save();">✕</button>
+    ` : `
+        <input type="number" placeholder="Длина" class="val-len" value="${val1}" oninput="save()">
+        <input type="number" placeholder="Кол-во" class="val-qty" value="${val2}" oninput="save()">
+        <label style="font-size:9px;"><input type="checkbox" class="val-trim-extra" ${val4 ? 'checked' : ''} onchange="save()"> Торц.х2</label>
+        <button class="btn btn-del" onclick="this.parentElement.remove(); save();">✕</button>
+    `;
+    document.getElementById(containerId).appendChild(row);
+}
+
+function save() {
+    const data = {
+        projectName: document.getElementById('projectName').value,
+        stdStock: document.getElementById('stdStock').value,
+        trim: document.getElementById('trim').value,
+        kerf: document.getElementById('kerf').value,
+        weight: document.getElementById('weight').value,
+        cutTime: document.getElementById('cutTime').value,
+        profileDesc: document.getElementById('profileDesc').value,
+        reportMode: document.getElementById('reportMode').value,
+        stock: Array.from(document.querySelectorAll('#stockContainer .stock-row')).map(r => ({
+            len: r.querySelector('.val-len').value, qty: r.querySelector('.val-qty').value, extra: r.querySelector('.val-trim-extra').checked
+        })),
+        parts: Array.from(document.querySelectorAll('#partsContainer .items-row')).map(r => ({
+            name: r.querySelector('.val-name').value, len: r.querySelector('.val-len').value, qty: r.querySelector('.val-qty').value
+        }))
+    };
+    localStorage.setItem(KEY, JSON.stringify(data));
+}
+
+function load() {
+    const data = JSON.parse(localStorage.getItem(KEY));
+    if (!data) { addRow('stockContainer', false, 3000, 1); addRow('partsContainer', true, 'Стойка', 2100, 2); return; }
+    document.getElementById('projectName').value = data.projectName || '';
+    document.getElementById('stdStock').value = data.stdStock || 6000;
+    document.getElementById('trim').value = data.trim || 20;
+    document.getElementById('kerf').value = data.kerf || 3;
+    document.getElementById('weight').value = data.weight || 1.5;
+    document.getElementById('cutTime').value = data.cutTime || 0;
+    document.getElementById('profileDesc').value = data.profileDesc || '';
+    document.getElementById('reportMode').value = data.reportMode || 'compact';
+    document.getElementById('stockContainer').innerHTML = '';
+    document.getElementById('partsContainer').innerHTML = '';
+    data.stock.forEach(s => addRow('stockContainer', false, s.len, s.qty, '', s.extra));
+    data.parts.forEach(p => addRow('partsContainer', true, p.name, p.len, p.qty));
+    calculate();
+}
+
+function calculate() {
+    const kerf = parseFloat(document.getElementById('kerf').value) || 0;
+    const trim = parseFloat(document.getElementById('trim').value) || 0;
+    const stdStockLen = parseFloat(document.getElementById('stdStock').value);
+    const weightPerM = parseFloat(document.getElementById('weight').value) || 0;
+    const reportMode = document.getElementById('reportMode').value;
+
+    // --- СБОР ДАННЫХ ---
+    let availableStock = [];
+    document.querySelectorAll('#stockContainer .stock-row').forEach(row => {
+        const len = parseFloat(row.querySelector('.val-len').value);
+        const qty = parseInt(row.querySelector('.val-qty').value);
+        const extra = row.querySelector('.val-trim-extra').checked;
+        if (len > 0 && qty > 0) {
+            for (let i = 0; i < qty; i++) {
+                availableStock.push(buildBin(len, true, extra));
+            }
+        }
+    });
+
+    let partsGrouped = [];
+    document.querySelectorAll('#partsContainer .items-row').forEach(row => {
+        const name = row.querySelector('.val-name').value || "Деталь";
+        const len = parseFloat(row.querySelector('.val-len').value);
+        const qty = parseInt(row.querySelector('.val-qty').value);
+        if (len > 0 && qty > 0) {
+            partsGrouped.push({ name, len, qty });
+        }
+    });
+
+    let partsFlat = [];
+    let nextPartId = 1;
+    partsGrouped.forEach(p => {
+        for (let i = 0; i < p.qty; i++) {
+            partsFlat.push({ id: nextPartId++, name: p.name, len: p.len });
+        }
+    });
+
+    partsFlat.sort((a, b) => b.len - a.len);
+
+    // --- ЭТАП 1: ПРИОРИТЕТ ОСТАТКОВ ---
+    let fixedBins = [];
+    let dynamicBins = [];
+    const assignedPartIds = new Set();
+
+    // сначала пытаемся уложить детали в остатки
+    partsFlat.forEach(p => {
+        for (let i = 0; i < availableStock.length; i++) {
+            let bin = availableStock[i];
+            if (canFit(bin, p, kerf, trim)) {
+                addPartToBin(bin, p);
+                assignedPartIds.add(p.id);
+                return;
+            }
+        }
+    });
+
+    // остатки, куда что-то уложилось
+    fixedBins = availableStock.filter(b => b.current.length > 0);
+
+    // детали, которые не попали в остатки
+    let remainingParts = partsFlat.filter(p => !assignedPartIds.has(p.id));
+
+    // --- ЭТАП 2: стартовое решение для динамических хлыстов ---
+    remainingParts.forEach(p =>
+        placePartBFD(p, dynamicBins, [], kerf, trim, stdStockLen)
+    );
+
+    // --- ЭТАП 3: LNS для динамических хлыстов ---
+    const dynamicIterations = Math.max(6000, Math.min(60000, remainingParts.length * 300));
+    dynamicBins = optimizeLNS(dynamicBins, kerf, trim, stdStockLen, dynamicIterations);
+
+    // --- ЭТАП 4: объединяем ---
+    let usedBins = [...fixedBins, ...dynamicBins];
+
+    // --- ЭТАП 5: схлопывание ---
+    collapseBins(usedBins, kerf, trim);
+
+    // --- ЭТАП 6: глобальная дооптимизация по всем хлыстам ---
+    const globalIterations = Math.max(3000, Math.min(30000, partsFlat.length * 180));
+    usedBins = optimizeLNS(usedBins, kerf, trim, stdStockLen, globalIterations);
+    collapseBins(usedBins, kerf, trim);
+    usedBins = tryUniformPatternRepack(usedBins, kerf, trim, stdStockLen);
+
+    // --- ОТРИСОВКА ---
+    render(usedBins, kerf, trim, stdStockLen, weightPerM, partsGrouped, reportMode);
+    updateJSONPanel();
+}
+
+
+function placePartBFD(part, bins, availableStock, kerf, trim, stdStockLen) {
+    let bestIdx = -1;
+    let bestRem = Infinity;
+
+    for (let i = 0; i < bins.length; i++) {
+        let bin = normalizeBin(bins[i]);
+        if (canFit(bin, part, kerf, trim)) {
+            let nextSum = bin.sumLen + part.len;
+            let nextCount = bin.current.length + 1;
+            let rem = bin.max - getUsedLengthByState(nextSum, nextCount, bin, kerf, trim);
+            if (rem < bestRem) {
+                bestRem = rem;
+                bestIdx = i;
+            }
+        }
+    }
+
+    if (bestIdx !== -1) {
+        addPartToBin(bins[bestIdx], part);
+        return;
+    }
+
+    // ищем подходящий stock
+    let bestStockIdx = -1;
+    let bestStockRem = Infinity;
+
+    for (let i = 0; i < availableStock.length; i++) {
+        let s = normalizeBin(availableStock[i]);
+        let rem = s.max - getUsedLengthByState(part.len, 1, s, kerf, trim);
+        if (rem >= 0 && rem < bestStockRem) {
+            bestStockRem = rem;
+            bestStockIdx = i;
+        }
+    }
+
+    if (bestStockIdx !== -1) {
+        let bin = normalizeBin(availableStock.splice(bestStockIdx, 1)[0]);
+        addPartToBin(bin, part);
+        bins.push(bin);
+        return;
+    }
+
+    // создаём новый нестандартный хлыст
+    bins.push(buildBin(stdStockLen, false, false, [part]));
+}
+
+function getUsedLength(bin, kerf, trim) {
+    normalizeBin(bin);
+    return getUsedLengthByState(bin.sumLen, bin.current.length, bin, kerf, trim);
+}
+
+function canFit(bin, part, kerf, trim) {
+    normalizeBin(bin);
+    return checkFitByState(bin.sumLen + part.len, bin.current.length + 1, bin, kerf, trim);
+}
+
+function checkFit(parts, bin, kerf, trim) {
+    return checkFitByState(sumPartsLen(parts), parts.length, bin, kerf, trim);
+}
+
+function scoreBinByState(bin, sumLen, partCount, kerf, trim) {
+    const used = getUsedLengthByState(sumLen, partCount, bin, kerf, trim);
+    const rem = bin.max - used;
+    return -(rem * rem);
+}
+
+function scoreSolution(bins, kerf, trim) {
+    let score = 0;
+    for (let b of bins) {
+        normalizeBin(b);
+        score += scoreBinByState(b, b.sumLen, b.current.length, kerf, trim);
+    }
+    return score;
+}
+
+function scoreBin(bin, kerf, trim) {
+    normalizeBin(bin);
+    return scoreBinByState(bin, bin.sumLen, bin.current.length, kerf, trim);
+}
+
+function pickRandomUnique(arr, k) {
+    if (k > arr.length) return [];
+    let pool = [...arr];
+    for (let i = pool.length - 1; i > 0; i--) {
+        let j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    return pool.slice(0, k);
+}
+
+function tryExchangeMove(bins, kerf, trim, k, onlyIfBetter = true) {
+    const nonEmptyIdx = [];
+    for (let i = 0; i < bins.length; i++) {
+        const bin = normalizeBin(bins[i]);
+        if (bin.current.length > 0) nonEmptyIdx.push(i);
+    }
+    if (nonEmptyIdx.length < k) return false;
+
+    const pickedBins = pickRandomUnique(nonEmptyIdx, k);
+    if (pickedBins.length < k) return false;
+
+    const pickedPos = [];
+    const pickedParts = [];
+    for (let i = 0; i < k; i++) {
+        const bin = normalizeBin(bins[pickedBins[i]]);
+        const pos = Math.floor(Math.random() * bin.current.length);
+        pickedPos.push(pos);
+        pickedParts.push(bin.current[pos]);
+    }
+
+    // Циклический сдвиг: деталь из i-го хлыста уходит в (i+1)-й.
+    const shiftedParts = [pickedParts[k - 1], ...pickedParts.slice(0, k - 1)];
+
+    const modifiedBins = [];
+    for (let i = 0; i < k; i++) {
+        const idx = pickedBins[i];
+        const original = normalizeBin(bins[idx]);
+        const outgoing = pickedParts[i];
+        const incoming = shiftedParts[i];
+        const newSumLen = original.sumLen - outgoing.len + incoming.len;
+
+        if (!checkFitByState(newSumLen, original.current.length, original, kerf, trim)) return false;
+        modifiedBins.push({ idx, pos: pickedPos[i], incoming, newSumLen });
+    }
+
+    if (onlyIfBetter) {
+        let oldScore = 0;
+        let newScore = 0;
+        for (let i = 0; i < modifiedBins.length; i++) {
+            const idx = modifiedBins[i].idx;
+            const original = normalizeBin(bins[idx]);
+            oldScore += scoreBinByState(original, original.sumLen, original.current.length, kerf, trim);
+            newScore += scoreBinByState(original, modifiedBins[i].newSumLen, original.current.length, kerf, trim);
+        }
+        if (newScore <= oldScore) return false;
+    }
+
+    for (let i = 0; i < modifiedBins.length; i++) {
+        const update = modifiedBins[i];
+        const bin = normalizeBin(bins[update.idx]);
+        const changedCurrent = [...bin.current];
+        changedCurrent[update.pos] = update.incoming;
+        bin.current = changedCurrent;
+        bin.sumLen = update.newSumLen;
+    }
+    return true;
+}
+
+function refineByExchanges(bins, kerf, trim, pairAttempts = 80, multiAttempts = 160) {
+    let stagnationRounds = 0;
+    let maxRounds = 20;
+    const maxSwapParts = getMaxExchangeParts(bins, 8);
+
+    for (let round = 0; round < maxRounds && stagnationRounds < 2; round++) {
+        let improved = false;
+
+        for (let i = 0; i < pairAttempts; i++) {
+            if (tryExchangeMove(bins, kerf, trim, 2, true)) improved = true;
+        }
+
+        // Если обмены по 2 перестали помогать, пробуем multi-swap до maxSwapParts.
+        if (!improved) {
+            if (tryMultiSwapBurst(bins, kerf, trim, maxSwapParts, multiAttempts)) {
+                improved = true;
+            }
+        }
+
+        stagnationRounds = improved ? 0 : (stagnationRounds + 1);
+    }
+
+    return bins;
+}
+
+function generateNeighbor(bins, kerf, trim) {
+    let newBins = cloneBinsFast(bins);
+    const maxSwapParts = getMaxExchangeParts(newBins, 8);
+
+    if (newBins.length < 2) return newBins;
+
+    for (let i = 0; i < 12; i++) {
+        if (tryExchangeMove(newBins, kerf, trim, 2, false)) return newBins;
+    }
+    for (let i = 0; i < 24; i++) {
+        const k = 3 + Math.floor(Math.random() * (maxSwapParts - 2));
+        if (tryExchangeMove(newBins, kerf, trim, k, false)) return newBins;
+    }
+
+    return newBins;
+}
+
+
+function collapseBins(bins, kerf, trim) {
+    for (let i = bins.length - 1; i > 0; i--) {
+        for (let j = 0; j < i; j++) {
+            const left = normalizeBin(bins[j]);
+            const right = normalizeBin(bins[i]);
+            const mergedSum = left.sumLen + right.sumLen;
+            const mergedCount = left.current.length + right.current.length;
+
+            if (checkFitByState(mergedSum, mergedCount, left, kerf, trim)) {
+                setBinParts(left, [...left.current, ...right.current]);
+                bins.splice(i, 1);
+                break;
+            }
+        }
+    }
+}
+
+function tryUniformPatternRepack(bins, kerf, trim, stdStockLen) {
+    if (kerf !== 0 || trim !== 0 || !(stdStockLen > 0)) return bins;
+    if (!Array.isArray(bins) || bins.length === 0) return bins;
+
+    const allParts = [];
+    let stockCount = 0;
+    for (let i = 0; i < bins.length; i++) {
+        const b = normalizeBin(bins[i]);
+        if (b.max !== stdStockLen) return bins;
+        if (b.isStock) stockCount++;
+        allParts.push(...b.current);
+    }
+    if (allParts.length === 0) return bins;
+
+    const totalLen = allParts.reduce((s, p) => s + p.len, 0);
+    const targetBins = Math.ceil(totalLen / stdStockLen);
+    if (targetBins <= 0 || !Number.isInteger(targetBins)) return bins;
+
+    const byLen = new Map();
+    allParts.forEach(p => {
+        if (!byLen.has(p.len)) byLen.set(p.len, []);
+        byLen.get(p.len).push(p);
+    });
+
+    // Шаг 1: базовый одинаковый паттерн для каждого хлыста.
+    const baseRules = [];
+    let baseLen = 0;
+    const extras = [];
+    for (const [len, arr] of byLen.entries()) {
+        const perBinBase = Math.floor(arr.length / targetBins);
+        const extra = arr.length - perBinBase * targetBins;
+        baseRules.push({ len, perBinBase });
+        baseLen += len * perBinBase;
+        for (let i = 0; i < extra; i++) extras.push(len);
+    }
+
+    if (baseLen > stdStockLen) return bins;
+    baseRules.sort((a, b) => b.len - a.len);
+    extras.sort((a, b) => b - a);
+
+    const binData = new Array(targetBins);
+    for (let i = 0; i < targetBins; i++) {
+        binData[i] = { sum: baseLen, parts: [] };
+    }
+
+    // Заполняем базовые детали.
+    for (let i = 0; i < targetBins; i++) {
+        for (let j = 0; j < baseRules.length; j++) {
+            const rule = baseRules[j];
+            const source = byLen.get(rule.len);
+            if (source.length < rule.perBinBase) return bins;
+            for (let k = 0; k < rule.perBinBase; k++) {
+                const part = source.pop();
+                binData[i].parts.push(part);
+            }
+        }
+    }
+
+    // Шаг 2: остаточные детали раскладываем по BFD.
+    for (let i = 0; i < extras.length; i++) {
+        const len = extras[i];
+        const source = byLen.get(len);
+        if (!source || source.length === 0) return bins;
+
+        let bestIdx = -1;
+        let bestRem = Infinity;
+        for (let b = 0; b < binData.length; b++) {
+            const rem = stdStockLen - (binData[b].sum + len);
+            if (rem >= 0 && rem < bestRem) {
+                bestRem = rem;
+                bestIdx = b;
+            }
+        }
+        if (bestIdx === -1) return bins;
+
+        const part = source.pop();
+        binData[bestIdx].parts.push(part);
+        binData[bestIdx].sum += len;
+    }
+
+    // Если что-то осталось неразложенным, откатываемся.
+    for (const arr of byLen.values()) {
+        if (arr.length > 0) return bins;
+    }
+
+    const repacked = [];
+    const stockBins = Math.min(stockCount, targetBins);
+    for (let i = 0; i < targetBins; i++) {
+        repacked.push(buildBin(stdStockLen, i < stockBins, false, binData[i].parts));
+    }
+
+    const partialCount = bins.filter(b => {
+        const bn = normalizeBin(b);
+        const rem = bn.max - bn.sumLen;
+        return rem > 1e-9;
+    }).length;
+
+    const repackedPartialCount = repacked.filter(b => {
+        const bn = normalizeBin(b);
+        const rem = bn.max - bn.sumLen;
+        return rem > 1e-9;
+    }).length;
+
+    // Принимаем, если уменьшили число неполных хлыстов,
+    // или если неполных столько же, но хлыстов не стало больше.
+    if (repackedPartialCount < partialCount) return repacked;
+    if (repackedPartialCount === partialCount && repacked.length <= bins.length) return repacked;
+
+    return bins;
+}
+
+function getMaxExchangeParts(bins, requestedMax = 5) {
+    const limitByBins = Math.max(3, Math.min(10, Math.floor(bins.length / 2) + 2));
+    return Math.max(3, Math.min(requestedMax, limitByBins));
+}
+
+function tryMultiSwapBurst(bins, kerf, trim, maxParts = 8, attempts = 180) {
+    const cap = getMaxExchangeParts(bins, maxParts);
+    for (let i = 0; i < attempts; i++) {
+        const k = 3 + Math.floor(Math.random() * (cap - 2));
+        if (tryExchangeMove(bins, kerf, trim, k, true)) return true;
+    }
+    return false;
+}
+
+function optimizeLNS(bins, kerf, trim, stdStockLen, iterations = 2000) {
+
+    // --- 0. Если деталей мало — LNS не нужен ---
+    let totalParts = bins.reduce((s, b) => s + b.current.length, 0);
+    if (totalParts < 20) {
+        return bins; // просто возвращаем как есть
+    }
+
+    // --- 1. Текущее и лучшее решения ---
+    let current = cloneBinsFast(bins);
+    let currentScore = scoreSolution(current, kerf, trim);
+    let best = cloneBinsFast(current);
+    let bestScore = currentScore;
+    let noImprove = 0;
+    const stallLimit = Math.max(500, Math.floor(iterations * 0.12));
+
+    for (let iter = 0; iter < iterations; iter++) {
+
+        // --- 2. Копируем текущее решение ---
+        let candidate = cloneBinsFast(current);
+
+        // --- 3. Собираем все детали ---
+        let allParts = [];
+        candidate.forEach(b => {
+            normalizeBin(b);
+            const valid = b.current.filter(p => p !== undefined && p !== null);
+            if (valid.length !== b.current.length) setBinParts(b, valid);
+            allParts.push(...b.current);
+        });
+
+        // --- 4. Разрушение: удаляем 10–30% деталей ---
+        const removeRatio = 0.10 + Math.random() * 0.20;
+        let removeCount = Math.max(3, Math.floor(allParts.length * removeRatio));
+        removeCount = Math.min(removeCount, allParts.length);
+        let removed = [];
+
+        let indices = new Set();
+        while (indices.size < removeCount) {
+            indices.add(Math.floor(Math.random() * allParts.length));
+        }
+
+        let newAllParts = [];
+        for (let i = 0; i < allParts.length; i++) {
+            if (indices.has(i)) removed.push(allParts[i]);
+            else newAllParts.push(allParts[i]);
+        }
+
+        allParts = newAllParts;
+
+        // --- 5. Очищаем хлысты ---
+        candidate.forEach(b => clearBinParts(b));
+
+        // --- 6. Пересобираем оставшиеся детали ---
+        allParts.forEach(p => {
+            if (p) placePartBFD(p, candidate, [], kerf, trim, stdStockLen);
+        });
+
+        // --- 7. Добавляем удалённые детали ---
+        removed.forEach(p => {
+            if (p) placePartBFD(p, candidate, [], kerf, trim, stdStockLen);
+        });
+
+        // --- 8. Удаляем пустые хлысты ---
+        candidate = candidate.filter(b => b.current.length > 0);
+
+        // --- 9. Схлопывание ---
+        collapseBins(candidate, kerf, trim);
+
+        // --- 10. Оценка ---
+        let score = scoreSolution(candidate, kerf, trim);
+
+        // --- 11. SA-приём для текущего решения ---
+        let T = Math.max(1e-6, 1 - iter / iterations);
+        if (score > currentScore || Math.random() < Math.exp((score - currentScore) / T)) {
+            current = candidate;
+            currentScore = score;
+        }
+
+        // --- 12. Обновляем глобально лучшее решение ---
+        if (currentScore > bestScore) {
+            best = cloneBinsFast(current);
+            bestScore = currentScore;
+            noImprove = 0;
+
+            // Теоретический максимум: все хлысты без остатка.
+            if (bestScore === 0) break;
+        } else {
+            noImprove++;
+            if (noImprove >= stallLimit) break;
+        }
+    }
+
+    best = refineByExchanges(best, kerf, trim);
+
+    return best;
+}
+
+
+function render(bins, kerf, trim, stdStockLen, weightPerM, partsGrouped, mode) {
+    const results = document.getElementById('results');
+    const summary = document.getElementById('summary');
+    const partsTableArea = document.getElementById('partsTableArea');
+    
+    results.innerHTML = ''; 
+    let newCount = 0; 
+    let totalPartsLen = 0; 
+    let totalWeightInput = 0; 
+    let totalKerfLen = 0;
+    let totalCutsCount = 0; // Для расчета времени
+    
+    const now = new Date().toLocaleString('ru-RU');
+    const cutTimePerOne = parseFloat(document.getElementById('cutTime')?.value) || 0; // Время на 1 рез
+
+    // --- Создаем карту цветов ---
+    const colorMap = {};
+    partsGrouped.forEach(p => {
+        const key = `${p.name}||${p.len}`;
+        colorMap[key] = getColor(p.len + p.name.length);
+    });
+
+    // --- Сводная ведомость заготовок ---
+    let tableHtml = `<table class="summary-table">
+        <thead>
+            <tr>
+                <th style="width:30px">Цвет</th>
+                <th>Имя</th>
+                <th>Длина</th>
+                <th>Кол-во</th>
+                <th>Вес шт</th>
+                <th>Всего</th>
+            </tr>
+        </thead>
+        <tbody>`;
+        
+    partsGrouped.forEach(p => {
+        const key = `${p.name}||${p.len}`;
+        const rowColor = colorMap[key];
+        totalPartsLen += (p.len * p.qty);
+        tableHtml += `
+            <tr>
+                <td style="background:${rowColor}; border-radius:3px; width:30px;"></td>
+                <td><b>${p.name}</b></td>
+                <td>${p.len} мм</td>
+                <td>${p.qty} шт</td>
+                <td>${(p.len * weightPerM / 1000).toFixed(2)} кг</td>
+                <td>${(p.len * p.qty * weightPerM / 1000).toFixed(2)} кг</td>
+            </tr>`;
+    });
+    document.getElementById('partsTableArea').innerHTML = `
+        <div style="font-size:10px; color:#888">Сформировано: ${now}</div>
+        <h3>Сводная ведомость заготовок</h3>` + tableHtml + `</tbody></table>`;
+
+    // --- Отрисовка хлыстов ---
+    bins.forEach((bin, i) => {
+        normalizeBin(bin);
+        bin.current.sort((a, b) => b.len - a.len);
+        if (!bin.isStock) newCount++;
+        const sumLen = bin.sumLen;
+        const kerfsInBin = bin.current.length > 1 ? (bin.current.length - 1) : 0;
+        
+        let tMult = getTrimMult(bin);
+        
+        totalKerfLen += (kerfsInBin * kerf);
+        totalWeightInput += (bin.max * weightPerM / 1000);
+        totalCutsCount += (kerfsInBin + tMult); // Резы деталей + торцовки
+
+        const waste = bin.max - (sumLen + kerfsInBin * kerf + (tMult * trim));
+
+        let detailedTable = '';
+        if (mode === 'detailed') {
+            let binMap = {};
+            bin.current.forEach(p => { let k = `${p.name}||${p.len}`; binMap[k] = (binMap[k] || 0) + 1; });
+            detailedTable = `<table style="width:100%; margin-top:5px; font-size:11px; border-top:1px dashed #ccc;">`;
+            for (let k in binMap) {
+                let [n, l] = k.split('||');
+                detailedTable += `<tr>
+                    <td style="width:10px; background:${colorMap[k]}"></td>
+                    <td><b>${n}</b></td>
+                    <td>${l} мм</td>
+                    <td>${binMap[k]} шт</td>
+                    <td>${(l * binMap[k] * weightPerM / 1000).toFixed(2)} кг</td>
+                </tr>`;
+            }
+            detailedTable += `</table>`;
+        }
+
+        const wrap = document.createElement('div');
+        wrap.className = 'bin-container';
+        wrap.innerHTML = `
+            <div class="bin-info">
+                <span>№${i+1} (${bin.max} мм) ${bin.isStock ? '<span class="badge-stock">СКЛАД</span>' : '<b>НОВЫЙ</b>'} | ${(bin.max * weightPerM / 1000).toFixed(2)} кг <span style="color:#d32f2f; margin-left:10px;">(Торцовка: ${tMult}x${trim})</span></span>
+                <span>Остаток: <b>${waste.toFixed(0)} мм</b></span>
+            </div>
+            <div class="bin-bar" style="width: ${(bin.max / stdStockLen * 100)}%">
+                ${(tMult === 2) ? `<div class="trim" style="width: ${(trim / bin.max * 100)}%"></div>` : ''}
+                ${bin.current.map((p, idx) => `
+                    <div class="part" style="width: ${(p.len / bin.max * 100)}%; background: ${colorMap[p.name+'||'+p.len]}">
+                        ${p.len}<span>${p.name}</span>
+                    </div>
+                    ${idx < bin.current.length - 1 ? `<div class="kerf" style="width: ${(kerf / bin.max * 100)}%"></div>` : ''}
+                `).join('')}
+                <div class="waste">${waste > 15 ? Math.floor(waste) : ''}</div>
+                <div class="trim" style="width: ${(trim / bin.max * 100)}%"></div>
+            </div>${detailedTable}`;
+        results.appendChild(wrap);
+    });
+
+    // --- РАСЧЕТ ИТОГОВ И КИМ ---
+    const totalInputLen = bins.reduce((s, b) => s + b.max, 0);
+    const kim = totalInputLen > 0 ? ((totalPartsLen / totalInputLen) * 100).toFixed(1) : 0;
+    const shavingsPercent = totalInputLen > 0 ? ((totalKerfLen / totalInputLen) * 100).toFixed(1) : 0;
+    const scrapPercent = (100 - kim - shavingsPercent).toFixed(1);
+
+    const cleanW = (totalPartsLen * weightPerM / 1000).toFixed(2);
+    const shavingsW = (totalKerfLen * weightPerM / 1000).toFixed(2);
+    const scrapW = (totalWeightInput - cleanW - shavingsW).toFixed(2);
+
+    const totalSec = totalCutsCount * cutTimePerOne;
+    const timeStr = `${Math.floor(totalSec/60)}м ${totalSec%60}с`;
+
+    // Считаем общее время, только если введено значение больше 0
+    const cutTimeInput = parseFloat(document.getElementById('cutTime').value);
+    let timeDisplayHtml = ''; // По умолчанию пусто
+
+    if (cutTimeInput > 0) {
+        const totalSec = totalCutsCount * cutTimeInput;
+        const minutes = Math.floor(totalSec / 60);
+        const seconds = totalSec % 60;
+        const timeStr = minutes > 0 ? `${minutes}м ${seconds}с` : `${seconds}с`;
+        
+        // Формируем строку для вывода
+        timeDisplayHtml = `<span style="font-size: 1rem; color: #2c3e50;">⏱ <b>${timeStr}</b> <span style="font-size:0.8rem; color:#888;">(${totalCutsCount} резов)</span></span><br>`;
+    } else {
+        // Если время не введено, можно просто показать количество резов
+        timeDisplayHtml = `<span style="font-size: 0.9rem; color: #777;">Всего резов: <b>${totalCutsCount} шт.</b></span><br>`;
+    }
+
+    summary.style.display = 'block';
+    summary.innerHTML = `
+        <div style="display:grid; grid-template-columns: 1.2fr 1fr; gap:30px; align-items: center;">
+            <div>
+                <h1 style="margin:0; font-size:1.4rem; color: #2c3e50;">${document.getElementById('projectName').value || 'Проект'}</h1>
+                <p style="margin:5px 0 0 0; color:#444; font-size:1.1rem;">Профиль: <b>${document.getElementById('profileDesc').value || '—'}</b></p>
+                <div style="margin-top:12px;">
+                    <label style="font-size:9px; font-weight:bold; color:#666; letter-spacing:1px;">КИМ (ЭФФЕКТИВНОСТЬ РАСКРОЯ):</label>
+                    <div style="width:100%; height:16px; background:#eee; border-radius:8px; overflow:hidden; display:flex; border:1px solid #ccc; margin-top:4px; box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);">
+                        <div style="width:${kim}%; background: linear-gradient(90deg, #28a745, #34ce57);" title="Полезное: ${kim}%"></div>
+                        <div style="width:${shavingsPercent}%; background:#333;" title="Стружка: ${shavingsPercent}%"></div>
+                        <div style="width:${scrapPercent}%; background:#ffc107;" title="Обрезки: ${scrapPercent}%"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:11px; margin-top:5px; font-weight: 500;">
+                        <span>КИМ: <b style="color:#28a745">${kim}%</b></span>
+                        <span>Стружка: ${shavingsPercent}%</span>
+                        <span>Обрезки: <b style="color:#d39e00">${scrapPercent}%</b></span>
+                    </div>
+                </div>
+            </div>
+            <div style="text-align:right; font-size: 0.95rem; line-height: 1.7; border-left: 1px solid #eee; padding-left: 20px;">
+                Закупка: <b>${newCount} шт.</b> (${(newCount * stdStockLen / 1000).toFixed(2)} м)<br>
+                Общий вес материала: <b>${totalWeightInput.toFixed(2)} кг</b><br>
+                Чистый вес изделий: <b style="color:#28a745">${cleanW} кг</b><br>
+                ${timeDisplayHtml}<br>
+                <small style="color:#777">Стружка: ${shavingsW} кг | Обрезки: ${scrapW} кг</small>
+            </div>
+        </div>`;
+}
+
+
+function saveToFile() { 
+    save(); 
+    const blob = new Blob([localStorage.getItem(KEY)], {type:"application/json"});
+    const a = document.createElement("a"); 
+    a.href = URL.createObjectURL(blob); 
+    a.download = (document.getElementById('projectName').value || "project") + ".json"; a.click(); 
+}
+
+function loadFromFile(e) { 
+    const reader = new FileReader(); 
+    reader.onload = (ev) => { localStorage.setItem(KEY, ev.target.result); 
+    location.reload(); }; 
+    reader.readAsText(e.target.files[0]); 
+}
+
+function clearAll() { 
+    if(confirm('Сбросить?')) { 
+        localStorage.removeItem(KEY); location.reload(); 
+    } 
+}
+
+window.onload = load;
+
+function toggleJSON() {
+    document.getElementById("jsonPanel").classList.toggle("open");
+}
+
+document.getElementById("jsonToggle").onclick = toggleJSON;
+
+function updateJSONPanel() {
+    const data = JSON.parse(localStorage.getItem(KEY) || "{}");
+    document.getElementById("jsonOutput").value = JSON.stringify(data, null, 2);
+}
+
+function copyJSON() {
+    const ta = document.getElementById("jsonOutput");
+    ta.select();
+    document.execCommand("copy");
+}
+
+function applyJSON() {
+    try {
+        const text = document.getElementById("jsonInput").value.trim();
+        if (!text) return alert("Поле ввода пустое");
+
+        const obj = JSON.parse(text);
+        localStorage.setItem(KEY, JSON.stringify(obj));
+        location.reload();
+    } catch (e) {
+        alert("Ошибка JSON: " + e.message);
+    }
+}
+
+</script>
+
+</body>
+</html>
